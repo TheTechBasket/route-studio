@@ -46,7 +46,7 @@ Preview screenshots and videos can be added to `assets/images/` and `assets/vide
 <details>
 <summary><strong>Dashcam TXT</strong> — GPSData*.txt, $V02 records</summary>
 
-Built and tested against a 70mai Dash Cam 4K A810 (`GPSData000001.txt` style logs). Any dashcam or GPS logger writing the same `$V02` comma-separated line format — timestamp, fix status, lat, lon, speed, heading, plus sensor and video filename fields — should work without changes.
+Built and tested against a 70mai Dash Cam 4K A810 (`GPSData000001.txt` style logs). Any dashcam or GPS logger writing the same `$V02` comma-separated line format — timestamp, fix status, lat, lon, heading, speed, plus sensor and video filename fields — should work without changes.
 
 </details>
 

@@ -15,7 +15,9 @@ Displayed telemetry includes:
 - Sensor X, Y, and Z
 - Video filename
 
-Device speed is stored in hundredths of km/h. Clearly implausible spikes are replaced in the cleaned view using coordinate-derived speed, while raw values remain available.
+Each record holds: log time, fix status, latitude, longitude, heading (hundredths of a degree), speed (hundredths of m/s), sensor X, Y, Z and video filename. The log time is off by a whole time zone, so Route Studio reads the offset from the video filename. Import on a computer set to the camera's time zone.
+
+Clearly implausible spikes are replaced in the cleaned view using coordinate-derived speed, while raw values remain available.
 
 The default plausible-speed ceiling is 130 km/h. Override it before rebuilding for a different vehicle:
 

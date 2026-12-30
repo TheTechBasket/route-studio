@@ -18,6 +18,7 @@ export type Point = {
 export type VideoAnchor = { raw: number; corrected: number };
 
 const VIDEO_DATE = /(?:NO|EV)(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-/i;
+const HALF_HOUR = 30 * 60_000;
 const configuredMaximum = Number(process.env.MAX_SPEED_KMH || 130);
 const MAX_REASONABLE_SPEED = Number.isFinite(configuredMaximum) && configuredMaximum > 0
   ? configuredMaximum
@@ -75,8 +76,8 @@ export function parseGpsLine(
   const rawTimestamp = Number(fields[0]) * 1000;
   const latitude = Number(fields[2]);
   const longitude = Number(fields[3]);
-  const speedRaw = Number(fields[4]);
-  const headingRaw = Number(fields[5]);
+  const headingRaw = Number(fields[4]); // degrees x 100
+  const speedRaw = Number(fields[5]); // m/s x 100
   const video = fields[9]?.trim() || "";
   if (
     !Number.isFinite(rawTimestamp)
@@ -91,7 +92,10 @@ export function parseGpsLine(
 
   let anchor = videoAnchors.get(video);
   if (!anchor) {
-    anchor = { raw: rawTimestamp, corrected: localVideoStart(video) ?? rawTimestamp };
+    // The log clock comes from GPS but sits a whole time zone off. The clock in the video name
+    // drifts by minutes, so use it only to find that offset, to the nearest half hour.
+    const offset = (localVideoStart(video) ?? rawTimestamp) - rawTimestamp;
+    anchor = { raw: rawTimestamp, corrected: rawTimestamp + Math.round(offset / HALF_HOUR) * HALF_HOUR };
     videoAnchors.set(video, anchor);
   }
 
@@ -101,10 +105,10 @@ export function parseGpsLine(
     latitude,
     longitude,
     speed: 0,
-    rawSpeed: Number.isFinite(speedRaw) ? Math.max(0, speedRaw / 100) : 0,
+    rawSpeed: Number.isFinite(speedRaw) ? Math.max(0, speedRaw * 0.036) : 0,
     calculatedSpeed: 0,
     heading: Number.isFinite(headingRaw)
-      ? Number((((headingRaw / 10) % 360 + 360) % 360).toFixed(1))
+      ? Number((((headingRaw / 100) % 360 + 360) % 360).toFixed(1))
       : 0,
     altitude: null,
     sensorX: finiteOrNull(fields[6]),

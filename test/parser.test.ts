@@ -3,18 +3,18 @@ import test from "node:test";
 import { downsample, parseGpsLine, queryPoints, summarizePoints, toGeoJson, toGpx } from "../app.ts";
 import { finalizePoints, parseGeoJson, parseGpx } from "../src/core.ts";
 
-test("parses a valid V02 record and anchors time to its video name", () => {
+test("parses a valid V02 record and takes only the time zone from its video name", () => {
   const point = parseGpsLine(
     "1781053296,A,25.100150,78.200722,7600,2361,-97,-1,50,NO20260610-142922-006715B.MP4,0,0,0",
     new Map(),
   );
   assert.ok(point);
   finalizePoints([point]);
-  assert.equal(point.rawSpeed, 76);
-  assert.equal(point.speed, 76);
-  assert.equal(point.heading, 236.1);
+  assert.ok(Math.abs(point.rawSpeed - 85) < 0.1, `speed ${point.rawSpeed}`);
+  assert.equal(point.speed, point.rawSpeed);
+  assert.equal(point.heading, 76);
   assert.equal(point.latitude, 25.10015);
-  const expected = new Date(2026, 5, 10, 14, 29, 22).getTime();
+  const expected = new Date(2026, 5, 10, 14, 31, 36).getTime(); // the name says 14:29:22, its clock runs slow
   assert.equal(point.timestamp, expected);
 });
 
@@ -29,6 +29,8 @@ test("preserves elapsed time for records in the same video", () => {
     anchors,
   );
   assert.equal(second!.timestamp - first!.timestamp, 6000);
+  finalizePoints([first!, second!]);
+  assert.ok(Math.abs(second!.rawSpeed - second!.calculatedSpeed) < 5, "device speed matches the distance covered");
 });
 
 test("rejects invalid fixes and nan coordinates", () => {
@@ -36,20 +38,20 @@ test("rejects invalid fixes and nan coordinates", () => {
   assert.equal(parseGpsLine("$V02", new Map()), null);
 });
 
-test("replaces an implausible raw speed with coordinate-derived speed", () => {
+test("replaces an implausible device speed with coordinate-derived speed", () => {
   const anchors = new Map();
   const first = parseGpsLine(
-    "1713045117,A,25.200310,78.300286,21300,166,0,0,0,NO20240414-112044-000005B.MP4,0,0,0",
+    "1713045117,A,25.200310,78.300286,16600,0,0,0,0,NO20240414-112044-000005B.MP4,0,0,0",
     anchors,
   )!;
   const second = parseGpsLine(
-    "1713045118,A,25.200295,78.300273,22100,222,0,0,0,NO20240414-112044-000005B.MP4,0,0,0",
+    "1713045118,A,25.200295,78.300273,22200,6139,0,0,0,NO20240414-112044-000005B.MP4,0,0,0",
     anchors,
   )!;
   finalizePoints([first, second]);
   assert.equal(first.speed, 0);
   assert.ok(second.speed > 0 && second.speed < 20);
-  assert.equal(second.rawSpeed, 221);
+  assert.ok(Math.abs(second.rawSpeed - 221) < 0.1);
 });
 
 test("parses GPX and GeoJSON route files", () => {
@@ -68,8 +70,8 @@ test("parses GPX and GeoJSON route files", () => {
 });
 
 test("queries indexed points and produces both export formats", async () => {
-  const start = new Date(2026, 5, 10, 14, 29, 0).getTime();
-  const end = new Date(2026, 5, 10, 14, 30, 0).getTime();
+  const start = new Date(2026, 5, 10, 14, 32, 0).getTime();
+  const end = new Date(2026, 5, 10, 14, 33, 0).getTime();
   const points = await queryPoints(start, end);
   assert.ok(points.length > 10);
   assert.equal(downsample(points, 5).length, 5);
@@ -78,8 +80,8 @@ test("queries indexed points and produces both export formats", async () => {
 });
 
 test("summaries use every selected point rather than map downsampling", async () => {
-  const start = new Date(2026, 5, 10, 14, 29, 0).getTime();
-  const end = new Date(2026, 5, 10, 14, 35, 0).getTime();
+  const start = new Date(2026, 5, 10, 14, 32, 0).getTime();
+  const end = new Date(2026, 5, 10, 14, 38, 0).getTime();
   const points = await queryPoints(start, end);
   const sampled = downsample(points, 5);
   const summary = summarizePoints(points, start, end);

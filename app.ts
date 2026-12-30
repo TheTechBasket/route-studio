@@ -28,7 +28,7 @@ type SourceState = {
 };
 
 type Manifest = {
-  version: 2;
+  version: 3;
   updatedAt: string;
   sources: Record<string, SourceState>;
   days: Record<string, { count: number; minTime: number; maxTime: number }>;
@@ -56,13 +56,13 @@ const PARKED_SPEED_KMH = 1.5;
 const SUPPORTED_EXTENSIONS = new Set([".txt", ".gpx", ".geojson", ".json"]);
 
 function emptyManifest(): Manifest {
-  return { version: 2, updatedAt: new Date().toISOString(), sources: {}, days: {}, videoAnchors: {} };
+  return { version: 3, updatedAt: new Date().toISOString(), sources: {}, days: {}, videoAnchors: {} };
 }
 
 async function loadManifest(): Promise<Manifest> {
   try {
     const manifest = JSON.parse(await readFile(MANIFEST_PATH, "utf8")) as Manifest;
-    return manifest.version === 2 ? manifest : emptyManifest();
+    return manifest.version === 3 ? manifest : emptyManifest();
   } catch {
     return emptyManifest();
   }
@@ -199,7 +199,8 @@ async function importData(force = false): Promise<void> {
   const files = await sourceFiles();
   const names = files.map((path) => relative(INPUT_DIR, path));
   const removed = Object.keys(manifest.sources).some((name) => !names.includes(name));
-  let needsRebuild = removed || manifest.version !== 2;
+  // No sources also means a cache from an older version: clear its days so points are not added twice.
+  let needsRebuild = removed || Object.keys(manifest.sources).length === 0;
 
   for (const path of files) {
     const name = relative(INPUT_DIR, path);
